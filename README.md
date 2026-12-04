@@ -78,3 +78,7 @@ the port. (Avoid port 6566: Chrome refuses to open it.)
   are from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
 - `icons/logo.png` is the page's logo (a fox, drawn to pair with the marketing calendar's rooster) and
   `icons/favicon.png` its 64 px favicon.
+
+## License
+
+MIT. See `LICENSE`.
