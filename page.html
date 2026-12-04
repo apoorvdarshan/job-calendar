@@ -53,6 +53,13 @@
   .stat b { color: var(--text); font-variant-numeric: tabular-nums; }
   .stat.full b { color: var(--warn); }
   .stamp { color: var(--faint); font-size: 12px; white-space: nowrap; }
+  .links { display: inline-flex; gap: 2px; align-items: center; }
+  .links a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; color: var(--dim); text-decoration: none; font-size: 12.5px; white-space: nowrap; }
+  .links a:hover { color: var(--text); background: var(--raise); }
+  .links a span { width: 15px; height: 15px; display: inline-flex; }
+  .links a svg { width: 100%; height: 100%; display: block; }
+  .links a b { font-weight: 500; }
+  @media (max-width: 1500px) { .links a b { display: none; } .stamp { display: none; } }
   .ghost { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; white-space: nowrap; }
   .ghost:hover { border-color: var(--line2); background: var(--raise); }
   .filters { display: flex; align-items: center; gap: 6px; padding: 0 18px 10px; flex-wrap: wrap; }
@@ -134,6 +141,7 @@
     <span class="grow"></span>
     <span id="stats" style="display:inline-flex;gap:16px"></span>
     <span class="stamp" id="stamp"></span>
+    <span class="links" id="links"></span>
     <button class="ghost" id="theme" title="Switch theme">◐</button>
   </div>
   <div class="filters" id="filters"></div>
@@ -149,6 +157,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LABEL = { queued: "Not sent yet", applied: "Applied", sent: "Message sent", replied: "Replied", interview: "Interview", offer: "Offer", rejected: "Rejected", "no response": "No response", withdrawn: "Withdrawn" };
+const LINKS = [["github", "Source", "https://github.com/apoorvdarshan/job-calendar", "Source code on GitHub"],
+  ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan", "@apoorvdarshan on X"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/", "@apoorvxi on Instagram"]];
 const COLUMNS = [["Not sent yet", ["queued"]], ["Waiting for a reply", ["applied", "sent"]], ["In conversation", ["replied", "interview", "offer"]], ["Closed", ["rejected", "no response", "withdrawn"]]];
 
 let data = { items: [], today: "", statuses: [], limits: [], marks: {} };
@@ -202,6 +212,7 @@ function render() {
     <span class="stat"><b>${talking}</b> replies</span>` +
     data.limits.map((l) => `<span class="stat ${l.used >= l.cap ? "full" : ""}" title="${esc(l.channel)}: applications in the last 7 days">${mark(l.channel, 16)} <b>${l.used}/${l.cap}</b>${l.frees ? " · frees about " + esc(fmtDay(l.frees).replace(/ \d{4}$/, "")) : ""}</span>`).join("");
   $("stamp").textContent = data.stamp || "";
+  $("links").innerHTML = LINKS.map(([slug, label, url, title]) => `<a href="${url}" target="_blank" rel="noreferrer" title="${title}"><span>${(data.marks[slug] || "").replace(/#ffffff/g, "currentColor")}</span><b>${label}</b></a>`).join("");
   const channels = {};
   data.items.forEach((i) => { const c = i.channel || "Other"; channels[c] = (channels[c] || 0) + 1; });
   $("filters").innerHTML = Object.keys(channels).sort().map((c) => `<button class="chip ${off.has(c) ? "off" : ""}" data-channel="${esc(c)}">${mark(c, 18)}${esc(c)}<span class="n">${channels[c]}</span></button>`).join("");

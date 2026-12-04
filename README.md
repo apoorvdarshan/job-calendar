@@ -7,6 +7,14 @@ channel, when, the exact text that was sent, and what happened afterwards.
 
 It runs at http://localhost:6565, needs only Python 3 (no packages), and never applies or sends anything itself.
 
+![The month view in the carbon black theme](docs/calendar-dark.png)
+
+| Light theme | Pipeline | Follow-ups due |
+|---|---|---|
+| ![Light theme](docs/calendar-light.png) | ![Pipeline tab](docs/pipeline-dark.png) | ![Follow-ups due tab](docs/followups-dark.png) |
+
+The screenshots use made-up companies and messages from `examples/demo.py`.
+
 ## What it shows
 
 - **Calendar**: a month grid with one line per application or message, coloured by status. Follow-up dates and the day
@@ -31,7 +39,7 @@ and label, and `launchctl bootstrap gui/$(id -u) <that file>`.
 ## Data
 
 Everything lives outside this repository, in `~/private-outreach/jobs.jsonl` (or the folder in `$JOB_CALENDAR_DATA`),
-one JSON object per line. `JOB_CALENDAR_PORT` changes the port.
+one JSON object per line.
 
 Add or update an item (agents call this whenever they apply, message someone, draft something, or learn an outcome):
 
@@ -50,13 +58,23 @@ again updates it, and fields you leave out keep their old value.
 - `followup`: a date to check back; it shows on the calendar and, once reached with no reply, under Follow-ups due.
 - `notes`, `time` (HH:MM, IST).
 
+## Try it with demo data
+
+```
+python3 examples/demo.py
+JOB_CALENDAR_DATA=examples/.demo JOB_CALENDAR_LOGOS=examples/.demo/logos JOB_CALENDAR_PORT=6575 python3 server.py   # http://localhost:6575
+```
+
+`JOB_CALENDAR_DATA`, `JOB_CALENDAR_LOGOS` and `JOB_CALENDAR_PORT` set the data folder, the folder of company logos and
+the port. (Avoid port 6566: Chrome refuses to open it.)
+
 ## Logos and icons
 
 - **Company logos**: add `"logo"` (an image URL or a local file) or `"site"` (the company's website, whose icon is
   used) to an item. `add.py` copies the image once into `logos/`, named after the company, and every item of that
   company shows it. `python3 add.py --logos` fetches any that are missing. A company with no logo gets a coloured tile
   with its initial. `logos/` is not committed.
-- **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X and GitHub are
-  from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
+- **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X, GitHub and Instagram
+  are from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
 - `icons/logo.png` is the page's logo (a fox, drawn to pair with the marketing calendar's rooster) and
   `icons/favicon.png` its 64 px favicon.

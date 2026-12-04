@@ -20,7 +20,7 @@ JOBS = DATA_DIR / "jobs.jsonl"
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "page.html"
 ICONS = HERE / "icons"     # logo.png, favicon.png and p-<channel>.svg marks
-LOGOS = HERE / "logos"     # company logos copied here by add.py, named after the company
+LOGOS = Path(os.environ.get("JOB_CALENDAR_LOGOS", HERE / "logos")).expanduser()   # company logos, copied here by add.py
 LOGO_TYPES = {".png", ".jpg", ".svg", ".webp", ".gif", ".ico"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 STATUSES = ["queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"]
