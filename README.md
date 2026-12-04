@@ -22,7 +22,9 @@ The screenshots use made-up companies and messages from `examples/demo.py`.
 - **Day panel**: a card per item with channel, contact, location, pay, interview process, the listing link and the text sent.
 - **Pipeline**: four columns: not sent yet, waiting for a reply, in conversation, closed.
 - **Not sent yet** and **Follow-ups due** tabs, and filters by channel.
-- **Top bar**: totals, replies, and the Work at a Startup allowance (5 applications per 7 days).
+- **Numbers strip**: applications, founder messages, replies with the share answered, interviews, offers, and the
+  Work at a Startup allowance (5 applications per 7 days) with the day it frees up.
+- **Search** by company, role, contact or notes (press `/`), and a **Copy message** button on every card.
 - On a card you can change the **status**, set a **follow-up date** and edit **notes**. Those three are the only things
   the page writes; each status change is kept in the item's history.
 - Carbon black and light themes, following the system by default.
