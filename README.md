@@ -47,3 +47,13 @@ again updates it, and fields you leave out keep their old value.
   `no response`, `withdrawn`.
 - `followup`: a date to check back; it shows on the calendar and, once reached with no reply, under Follow-ups due.
 - `notes`, `time` (HH:MM, IST).
+
+## Logos and icons
+
+- **Company logos**: add `"logo"` (an image URL or a local file) or `"site"` (the company's website, whose icon is
+  used) to an item. `add.py` copies the image once into `logos/`, named after the company, and every item of that
+  company shows it. `python3 add.py --logos` fetches any that are missing. A company with no logo gets a coloured tile
+  with its initial. `logos/` is not committed.
+- **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X and GitHub are
+  from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
+- `icons/logo.svg` is the page's logo and favicon.

@@ -7,7 +7,9 @@ item's status, follow-up date and notes, which it writes back to that file.
 import datetime as dt
 import hashlib
 import json
+import mimetypes
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -15,7 +17,11 @@ from urllib.parse import urlsplit
 DATA_DIR = Path(os.environ.get("JOB_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser()
 PORT = int(os.environ.get("JOB_CALENDAR_PORT", "6565"))
 JOBS = DATA_DIR / "jobs.jsonl"
-PAGE = Path(__file__).resolve().parent / "page.html"
+HERE = Path(__file__).resolve().parent
+PAGE = HERE / "page.html"
+ICONS = HERE / "icons"     # logo.svg and p-<channel>.svg marks
+LOGOS = HERE / "logos"     # company logos copied here by add.py, named after the company
+LOGO_TYPES = {".png", ".jpg", ".svg", ".webp", ".gif", ".ico"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 STATUSES = ["queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"]
 WAITING = {"applied", "sent"}                    # out there, no answer yet
@@ -25,6 +31,10 @@ KEY = ("company", "role", "channel")
 
 def item_id(item):
     return hashlib.sha1("|".join(str(item.get(k) or "") for k in KEY).encode()).hexdigest()[:16]
+
+
+def slug(company):
+    return re.sub(r"[^a-z0-9]+", "-", str(company).lower()).strip("-") or "company"
 
 
 def load():
@@ -54,7 +64,11 @@ def save(items):
 def payload():
     items = load()
     today = dt.datetime.now(IST).date()
+    logos = {f.stem: f.name for f in LOGOS.glob("*") if f.suffix in LOGO_TYPES} if LOGOS.is_dir() else {}
+    marks = {f.stem[2:]: re.sub(r"\s+", " ", f.read_text()) for f in ICONS.glob("p-*.svg")}
     for i in items:
+        if slug(i["company"]) in logos:
+            i["logoUrl"] = "/logos/" + logos[slug(i["company"])]
         i["id"] = item_id(i)
         i.setdefault("kind", "application")
         i.setdefault("status", "applied")
@@ -70,7 +84,7 @@ def payload():
         frees = (dt.date.fromisoformat(used[0]) + dt.timedelta(days=7)).isoformat() if len(used) >= cap else None
         limits.append(dict(channel=channel, cap=cap, used=len(used), frees=frees))
     items.sort(key=lambda i: (i["date"], i.get("time", ""), i["company"]))
-    return dict(items=items, today=today.isoformat(), statuses=STATUSES, limits=limits,
+    return dict(items=items, today=today.isoformat(), statuses=STATUSES, limits=limits, marks=marks,
                 stamp=dt.datetime.now(IST).strftime("%d %b %H:%M IST"))
 
 
@@ -127,6 +141,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, PAGE.read_bytes(), "text/html")
         if path == "/api/items":
             return self.reply(200, payload())
+        if path in ("/logo.svg", "/favicon.svg", "/favicon.ico"):
+            return self.reply(200, (ICONS / "logo.svg").read_bytes(), "image/svg+xml")
+        if path.startswith("/logos/"):
+            file = LOGOS / Path(path).name          # the name only, so nothing outside logos/ can be read
+            if file.is_file() and file.suffix in LOGO_TYPES:
+                kind = "image/x-icon" if file.suffix == ".ico" else mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(file.stat().st_size))
+                self.send_header("Cache-Control", "max-age=3600")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                return self.wfile.write(file.read_bytes())
         self.reply(404, dict(error="not found"))
 
     def do_POST(self):
