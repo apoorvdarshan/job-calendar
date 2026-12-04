@@ -1,0 +1,49 @@
+# Job calendar
+
+A small local page that shows every job application, founder message and unsent draft: which company and role, which
+channel, when, the exact text that was sent, and what happened afterwards.
+
+It runs at http://localhost:6565, needs only Python 3 (no packages), and never applies or sends anything itself.
+
+## What it shows
+
+- **Calendar**: a month grid with one line per application or message, coloured by status. Follow-up dates and the day
+  an application limit frees up appear as notes on their day.
+- **Day panel**: a card per item with channel, contact, location, pay, interview process, the listing link and the text sent.
+- **Pipeline**: four columns: not sent yet, waiting for a reply, in conversation, closed.
+- **Not sent yet** and **Follow-ups due** tabs, and filters by channel.
+- **Top bar**: totals, replies, and the Work at a Startup allowance (5 applications per 7 days).
+- On a card you can change the **status**, set a **follow-up date** and edit **notes**. Those three are the only things
+  the page writes; each status change is kept in the item's history.
+- Carbon black and light themes, following the system by default.
+
+## Run it
+
+```
+python3 server.py            # then open http://localhost:6565
+```
+
+To keep it running on macOS, copy `launchd/com.example.job-calendar.plist` to `~/Library/LaunchAgents/`, fix the path
+and label, and `launchctl bootstrap gui/$(id -u) <that file>`.
+
+## Data
+
+Everything lives outside this repository, in `~/private-outreach/jobs.jsonl` (or the folder in `$JOB_CALENDAR_DATA`),
+one JSON object per line. `JOB_CALENDAR_PORT` changes the port.
+
+Add or update an item (agents call this whenever they apply, message someone, draft something, or learn an outcome):
+
+```
+python3 add.py '{"date":"2027-01-04","company":"Acme","role":"Product Engineer","channel":"Work at a Startup",
+  "status":"applied","url":"https://...","location":"Remote","pay":"$80K-$120K","process":"Call, paid trial",
+  "message":"the exact text sent"}'
+```
+
+`date` (YYYY-MM-DD, IST) and `company` are required. An item is matched by company + role + channel, so sending it
+again updates it, and fields you leave out keep their old value.
+
+- `kind`: `application` (default) or `outreach` (a message to a founder or recruiter; add `contact`).
+- `status`: `queued` (drafted, not sent), `applied`, `sent`, `replied`, `interview`, `offer`, `rejected`,
+  `no response`, `withdrawn`.
+- `followup`: a date to check back; it shows on the calendar and, once reached with no reply, under Follow-ups due.
+- `notes`, `time` (HH:MM, IST).

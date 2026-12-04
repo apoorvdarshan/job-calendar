@@ -1,0 +1,150 @@
+"""Job calendar: every job application, founder message and queued draft, by day, at http://localhost:6565
+
+Data: ~/private-outreach/jobs.jsonl, one JSON object per application or message (the format agents write, see README.md).
+It is read on every page load; nothing is cached. The page never applies or sends anything. It can only change an
+item's status, follow-up date and notes, which it writes back to that file.
+"""
+import datetime as dt
+import hashlib
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+DATA_DIR = Path(os.environ.get("JOB_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser()
+PORT = int(os.environ.get("JOB_CALENDAR_PORT", "6565"))
+JOBS = DATA_DIR / "jobs.jsonl"
+PAGE = Path(__file__).resolve().parent / "page.html"
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+STATUSES = ["queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"]
+WAITING = {"applied", "sent"}                    # out there, no answer yet
+LIMITS = {"Work at a Startup": 5}                # applications per 7 days, as the site reported them
+KEY = ("company", "role", "channel")
+
+
+def item_id(item):
+    return hashlib.sha1("|".join(str(item.get(k) or "") for k in KEY).encode()).hexdigest()[:16]
+
+
+def load():
+    out = []
+    if JOBS.exists():
+        for line in JOBS.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if item.get("date") and item.get("company"):
+                out.append(item)
+    return out
+
+
+def save(items):
+    items.sort(key=lambda i: (i["date"], i.get("time", ""), i["company"]))
+    JOBS.parent.mkdir(exist_ok=True)
+    tmp = JOBS.with_suffix(".jsonl.tmp")
+    tmp.write_text("\n".join(json.dumps(i, ensure_ascii=False) for i in items) + "\n")
+    tmp.replace(JOBS)
+
+
+def payload():
+    items = load()
+    today = dt.datetime.now(IST).date()
+    for i in items:
+        i["id"] = item_id(i)
+        i.setdefault("kind", "application")
+        i.setdefault("status", "applied")
+        i.setdefault("channel", "")
+        sent = dt.date.fromisoformat(i["date"])
+        i["days"] = (today - sent).days
+        i["followupDue"] = bool(i.get("followup")) and i["followup"] <= today.isoformat() and i["status"] in WAITING
+    limits = []
+    for channel, cap in LIMITS.items():
+        window = today - dt.timedelta(days=6)
+        used = sorted(i["date"] for i in items if i["channel"] == channel and i["kind"] == "application"
+                      and i["status"] != "queued" and i["date"] >= window.isoformat())
+        frees = (dt.date.fromisoformat(used[0]) + dt.timedelta(days=7)).isoformat() if len(used) >= cap else None
+        limits.append(dict(channel=channel, cap=cap, used=len(used), frees=frees))
+    items.sort(key=lambda i: (i["date"], i.get("time", ""), i["company"]))
+    return dict(items=items, today=today.isoformat(), statuses=STATUSES, limits=limits,
+                stamp=dt.datetime.now(IST).strftime("%d %b %H:%M IST"))
+
+
+def update(body):
+    """Change status, follow-up date or notes of one item. Returns an error string, or None."""
+    items = load()
+    target = next((i for i in items if item_id(i) == body.get("id")), None)
+    if target is None:
+        return "No such item"
+    if "status" in body:
+        if body["status"] not in STATUSES:
+            return "Unknown status"
+        if body["status"] != target.get("status"):
+            target.setdefault("history", []).append(
+                dict(at=dt.datetime.now(IST).strftime("%Y-%m-%d %H:%M"), status=body["status"], was=target.get("status")))
+            target["status"] = body["status"]
+    if "followup" in body:
+        value = str(body["followup"] or "")
+        if value:
+            try:
+                dt.date.fromisoformat(value)
+            except ValueError:
+                return "Follow-up must be a date"
+            target["followup"] = value
+        else:
+            target.pop("followup", None)
+    if "notes" in body:
+        target["notes"] = str(body["notes"])[:4000]
+    save(items)
+    return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, code, body, kind="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def local(self):
+        """Only this page may write: the request must come from this origin, on this machine."""
+        host = (self.headers.get("Host") or "").split(":")[0]
+        origin = self.headers.get("Origin")
+        return host in ("localhost", "127.0.0.1") and (not origin or urlsplit(origin).hostname in ("localhost", "127.0.0.1"))
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if not self.local():
+            return self.reply(403, dict(error="local only"))
+        if path == "/":
+            return self.reply(200, PAGE.read_bytes(), "text/html")
+        if path == "/api/items":
+            return self.reply(200, payload())
+        self.reply(404, dict(error="not found"))
+
+    def do_POST(self):
+        if not self.local() or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            return self.reply(403, dict(error="local only"))
+        if urlsplit(self.path).path != "/api/update":
+            return self.reply(404, dict(error="not found"))
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 65536)))
+        except ValueError:
+            return self.reply(400, dict(error="bad JSON"))
+        error = update(body if isinstance(body, dict) else {})
+        self.reply(400 if error else 200, dict(error=error) if error else payload())
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    print(f"Job calendar at http://localhost:{PORT} (data: {JOBS})")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
