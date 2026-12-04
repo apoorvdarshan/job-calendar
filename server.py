@@ -19,7 +19,7 @@ PORT = int(os.environ.get("JOB_CALENDAR_PORT", "6565"))
 JOBS = DATA_DIR / "jobs.jsonl"
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "page.html"
-ICONS = HERE / "icons"     # logo.svg and p-<channel>.svg marks
+ICONS = HERE / "icons"     # logo.png, favicon.png and p-<channel>.svg marks
 LOGOS = HERE / "logos"     # company logos copied here by add.py, named after the company
 LOGO_TYPES = {".png", ".jpg", ".svg", ".webp", ".gif", ".ico"}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -141,8 +141,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, PAGE.read_bytes(), "text/html")
         if path == "/api/items":
             return self.reply(200, payload())
-        if path in ("/logo.svg", "/favicon.svg", "/favicon.ico"):
-            return self.reply(200, (ICONS / "logo.svg").read_bytes(), "image/svg+xml")
+        if path in ("/logo.png", "/favicon.png", "/favicon.ico"):
+            return self.reply(200, (ICONS / ("logo.png" if path == "/logo.png" else "favicon.png")).read_bytes(), "image/png")
         if path.startswith("/logos/"):
             file = LOGOS / Path(path).name          # the name only, so nothing outside logos/ can be read
             if file.is_file() and file.suffix in LOGO_TYPES:

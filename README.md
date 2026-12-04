@@ -1,3 +1,5 @@
+<p align="center"><img src="icons/logo.png" width="96" alt="Job calendar logo: a sly orange fox"></p>
+
 # Job calendar
 
 A small local page that shows every job application, founder message and unsent draft: which company and role, which
@@ -56,4 +58,5 @@ again updates it, and fields you leave out keep their old value.
   with its initial. `logos/` is not committed.
 - **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X and GitHub are
   from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
-- `icons/logo.svg` is the page's logo and favicon.
+- `icons/logo.png` is the page's logo (a fox, drawn to pair with the marketing calendar's rooster) and
+  `icons/favicon.png` its 64 px favicon.
