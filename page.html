@@ -30,7 +30,7 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-         -webkit-font-smoothing: antialiased; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+         -webkit-font-smoothing: antialiased; display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
   button, select, input, textarea { font: inherit; color: inherit; }
   a { color: inherit; text-decoration: none; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
@@ -130,7 +130,7 @@
 
   /* pipeline */
   .board { display: grid; gap: 12px; min-height: 0; }
-  .col { border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--panel) 60%, var(--bg)); display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; overflow: hidden; }
+  .col { border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--panel) 60%, var(--bg)); display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; overflow: hidden; }
   .col h3 { margin: 0; padding: 11px 13px 10px; font-size: 12.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); background: var(--panel); box-shadow: inset 0 2px 0 var(--c); }
   .col h3 .n { margin-left: auto; color: var(--dim); background: var(--raise); border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
   .col .list { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 7px; }
@@ -189,7 +189,80 @@
   #toast.on { opacity: 1; transform: none; }
 
   @media (max-width: 1560px) { .links a b { display: none; } .legend { display: none; } }
-  @media (max-width: 1180px) { main { grid-template-columns: minmax(0, 1fr); } aside { display: none; } .search input { width: 150px; } }
+  .phead .close { display: none; margin-left: auto; font-size: 14px; line-height: 1; }
+  #scrim { display: none; }
+
+  /* phone agenda (the month grid is too small to read on a phone) */
+  .agenda { display: flex; flex-direction: column; gap: 10px; }
+  .aday { border: 1px solid var(--line); background: var(--panel); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+  .aday.today { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+  .aday.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .ahead { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: var(--raise); padding: 10px 12px; cursor: pointer; text-align: left; }
+  .ahead b { font-size: 17px; font-weight: 680; letter-spacing: -.02em; min-width: 24px; }
+  .aday.past .ahead b { color: var(--dim); }
+  .ahead span { color: var(--dim); }
+  .ahead .tt { color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+  .ahead em { margin-left: auto; font-style: normal; color: var(--faint); font-size: 12px; }
+  .aitem { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+  .aitem:active, .aitem.sel { background: var(--raise); }
+  .aitem .body { flex: 1; min-width: 0; }
+  .aitem .body b { display: block; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aitem .body div { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aitem .side { display: flex; align-items: center; gap: 6px; flex: none; }
+  .anote { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--warn); font-size: 12.5px; }
+  .anote.neutral { color: var(--dim); }
+  .anote svg { width: 12px; height: 12px; flex: none; }
+
+  /* laptops and tablets: the side panel becomes a drawer that slides in when you pick a day or an item */
+  @media (max-width: 1180px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); z-index: 30; border-left: 1px solid var(--line); box-shadow: var(--lift);
+            transform: translateX(105%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+    body.panel-open aside { transform: none; visibility: visible; transition: transform .22s ease; }
+    #scrim { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.38); opacity: 0; pointer-events: none; transition: opacity .2s; }
+    body.panel-open #scrim { opacity: 1; pointer-events: auto; }
+    .phead .close { display: inline-flex; }
+    .search input { width: 160px; }
+    .search input:focus { width: 200px; }
+  }
+  @media (max-width: 1000px) {
+    .bar { flex-wrap: wrap; }
+    .search { order: 6; flex: 1 1 100%; }
+    .search input, .search input:focus { width: 100%; }
+  }
+  /* phones: the page scrolls as a whole, rows scroll sideways, the calendar becomes an agenda */
+  @media (max-width: 760px) {
+    body { display: block; overflow: auto; height: auto; min-height: 100%; }
+    body.panel-open { overflow: hidden; }
+    .bar { gap: 10px; padding: 10px 14px; }
+    .seg { order: 5; width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .seg::-webkit-scrollbar { display: none; }
+    .seg button { flex: 1 0 auto; justify-content: center; padding: 7px 12px; }
+    .search input, .search input:focus { font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
+    .strip { padding: 0 14px 10px; scroll-snap-type: x mandatory; scroll-padding: 0 14px; scrollbar-width: none; }
+    .strip::-webkit-scrollbar { display: none; }
+    .tile { flex: 0 0 148px; min-width: 0; scroll-snap-align: start; padding: 9px 12px 10px; }
+    .tile.limit { flex: 0 0 218px; min-width: 0; }
+    .tile .v { font-size: 20px; }
+    .filters { flex-wrap: nowrap; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .chip { flex: none; }
+    .hint { display: none; }
+    main { display: block; }
+    #stage { display: block; padding: 12px 14px 32px; }
+    .monthnav h2 { font-size: 18px; }
+    .board { grid-template-columns: minmax(0, 1fr) !important; }
+    .col { grid-template-rows: auto auto; }
+    .col .list { overflow: visible; }
+    aside { width: 100vw; border-left: 0; }
+    .pbody { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+    select, input[type=date], textarea { font-size: 16px; }
+    .ghost { padding: 7px 11px; }
+    .ghost.icon { padding: 7px 9px; }
+    #toast { left: 50%; right: auto; transform: translate(-50%, 6px); bottom: calc(18px + env(safe-area-inset-bottom)); }
+    #toast.on { transform: translate(-50%, 0); }
+  }
+  @media (max-width: 380px) { .ctl { grid-template-columns: 1fr; } .links { display: none; } }
 </style>
 
 <header>
@@ -209,6 +282,7 @@
   <section id="stage"></section>
   <aside id="panel"></aside>
 </main>
+<div id="scrim"></div>
 <div id="toast">Saved</div>
 
 <script>
@@ -231,6 +305,9 @@ const ICON = {
 let data = { items: [], today: "", statuses: [], limits: [], marks: {} };
 let tab = "calendar", month = null, sel = null, off = new Set(), error = "", q = "";
 const opened = new Set();   // which "what was sent" boxes are open, kept across re-renders
+const narrow = matchMedia("(max-width: 1180px)"), phone = matchMedia("(max-width: 760px)");
+const openPanel = () => { if (narrow.matches) document.body.classList.add("panel-open"); };
+const closePanel = () => document.body.classList.remove("panel-open");
 
 const st = (s) => "st-" + s.split(" ")[0];
 const fmtDay = (d) => { const [y, m, n] = d.split("-").map(Number); return `${n} ${MONTHS[m - 1]} ${y}`; };
@@ -323,6 +400,7 @@ function renderCalendar(items) {
   items.forEach((i) => { (byDay[i.date] = byDay[i.date] || []).push(i); if (i.followup && ["applied", "sent"].includes(i.status)) (notes[i.followup] = notes[i.followup] || []).push(["", "Follow up: " + i.company]); });
   data.limits.forEach((l) => { if (l.frees) (notes[l.frees] = notes[l.frees] || []).push(["neutral", l.channel + " limit frees up"]); });
   const inMonth = items.filter((i) => i.date.startsWith(month)).length;
+  if (phone.matches) return renderAgenda(y, m, days, byDay, notes, inMonth);
   let cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<div class="dow">${d}</div>`).join("") + "<div class='day blank'></div>".repeat(lead);
   for (let n = 1; n <= days; n++) {
     const date = `${month}-${String(n).padStart(2, "0")}`, list = byDay[date] || [], extra = notes[date] || [];
@@ -340,6 +418,23 @@ function renderCalendar(items) {
   $("stage").innerHTML = `<div class="monthnav"><button class="ghost icon" data-move="-1" aria-label="Previous month">‹</button><button class="ghost icon" data-move="1" aria-label="Next month">›</button>
     <h2>${MONTHS[m - 1]} ${y}</h2><span class="count">${inMonth} ${inMonth === 1 ? "item" : "items"}</span><span class="grow"></span><span class="legend">${legend}</span><button class="ghost" data-move="0">Today</button></div>
     <div class="grid">${cells}</div>`;
+}
+
+/** Phones: the month as a list of the days that have something on them. */
+function renderAgenda(y, m, days, byDay, notes, inMonth) {
+  let html = "";
+  for (let n = 1; n <= days; n++) {
+    const date = `${month}-${String(n).padStart(2, "0")}`, list = byDay[date] || [], extra = notes[date] || [];
+    if (!list.length && !extra.length && date !== data.today) continue;
+    const dn = new Date(y, m - 1, n).toLocaleDateString("en-GB", { weekday: "short" });
+    html += `<section class="aday${date === data.today ? " today" : ""}${date < data.today ? " past" : ""}${sel && sel.day === date ? " sel" : ""}">
+      <button class="ahead" data-day="${date}"><b>${n}</b><span>${dn}</span>${date === data.today ? '<span class="tt">Today</span>' : ""}<em>${list.length ? list.length + (list.length === 1 ? " item" : " items") : "Nothing yet"}</em></button>` +
+      list.map((i) => `<div class="aitem ${sel && sel.id === i.id ? "sel" : ""}" data-id="${i.id}">${logo(i, 30)}<div class="body"><b>${esc(i.company)}</b><div>${esc(i.role || (i.kind === "outreach" ? "Message to " + (i.contact || "founder") : ""))}</div></div><div class="side">${mark(i.channel, 14)}${pill(i.status)}</div></div>`).join("") +
+      extra.map(([kind, t]) => `<div class="anote ${kind}">${ICON.again}${esc(t)}</div>`).join("") + "</section>";
+  }
+  $("stage").innerHTML = `<div class="monthnav"><button class="ghost icon" data-move="-1" aria-label="Previous month">‹</button><button class="ghost icon" data-move="1" aria-label="Next month">›</button>
+    <h2>${MONTHS[m - 1]} ${y}</h2><span class="count">${inMonth}</span><span class="grow"></span><button class="ghost" data-move="0">Today</button></div>
+    <div class="agenda">${html || `<div class="empty"><img src="/logo.png" alt="">Nothing this month.</div>`}</div>`;
 }
 
 function renderBoard(items) {
@@ -385,13 +480,14 @@ function renderPanel(items) {
     title = fmtDay(day); today = day === data.today;
   }
   const sub = list.length ? `${list.length} ${list.length === 1 ? "item" : "items"}` : (sel && sel.id ? "It may be hidden by a filter." : "Nothing on this day.");
-  $("panel").innerHTML = `<div class="phead"><h2>${esc(title)}${today ? '<span class="today">Today</span>' : ""}</h2><div class="sub">${sub}</div></div><div class="pbody">` +
+  $("panel").innerHTML = `<div class="phead"><h2>${esc(title)}${today ? '<span class="today">Today</span>' : ""}<button class="ghost icon close" data-close aria-label="Close">✕</button></h2><div class="sub">${sub}</div></div><div class="pbody">` +
     (error ? `<div class="err">${esc(error)}</div>` : "") + (list.map(card).join("") || `<div class="empty"><img src="/logo.png" alt="">Pick another day, or open the Pipeline tab to see everything.</div>`) + "</div>";
 }
 
 document.addEventListener("click", (e) => {
   const copy = e.target.closest("[data-copy]");
   if (copy) { const i = data.items.find((x) => x.id === copy.dataset.copy); if (i) navigator.clipboard.writeText(i.message).then(() => toast("Copied")); return; }
+  if (e.target.closest("[data-close]") || e.target.id === "scrim") { closePanel(); return; }
   if (e.target.closest("#theme")) {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     localStorage.setItem("theme", next); document.documentElement.dataset.theme = next; render(); return;
@@ -408,6 +504,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.day) sel = { day: t.dataset.day };
   else if (t.dataset.id) sel = { id: t.dataset.id };
   render();
+  if (t.dataset.day || t.dataset.id) openPanel();
 });
 document.addEventListener("change", (e) => {
   const d = e.target.dataset;
@@ -421,11 +518,13 @@ document.addEventListener("keydown", (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   if (e.key === "/" && !typing) { e.preventDefault(); $("q").focus(); return; }
   if (e.key === "Escape" && e.target.id === "q") { e.target.value = ""; q = ""; e.target.blur(); render(); return; }
+  if (e.key === "Escape" && document.body.classList.contains("panel-open")) { closePanel(); return; }
   if (tab !== "calendar" || typing || e.metaKey || e.altKey) return;
   const btn = e.key === "ArrowLeft" ? "-1" : e.key === "ArrowRight" ? "1" : null;
   if (btn) document.querySelector(`[data-move="${btn}"]`).click();
 });
 window.addEventListener("focus", () => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) load(); });
+[narrow, phone].forEach((m) => m.addEventListener("change", () => { if (!narrow.matches) closePanel(); render(); }));
 load();
 </script>
 </html>

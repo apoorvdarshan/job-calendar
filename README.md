@@ -28,6 +28,8 @@ The screenshots use made-up companies and messages from `examples/demo.py`.
 - On a card you can change the **status**, set a **follow-up date** and edit **notes**. Those three are the only things
   the page writes; each status change is kept in the item's history.
 - Carbon black and light themes, following the system by default.
+- **Works at any width**: on smaller laptops and tablets the day panel slides in when you pick a day or an item;
+  on phones the month becomes an agenda of the days that have something on them, and the pipeline stacks vertically.
 
 ## Run it
 
