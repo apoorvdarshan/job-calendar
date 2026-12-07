@@ -88,6 +88,8 @@
   .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 10px 3px 4px; cursor: pointer; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; transition: opacity .12s, border-color .12s; }
   .chip:hover { border-color: var(--line2); }
   .chip.off { opacity: .38; background: transparent; }
+  .chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
+  .hint b { color: var(--text); font-weight: 600; }
   .chip .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .hint { color: var(--faint); font-size: 12px; margin-left: 6px; }
 
@@ -303,7 +305,8 @@ const ICON = {
 };
 
 let data = { items: [], today: "", statuses: [], limits: [], marks: {} };
-let tab = "calendar", month = null, sel = null, off = new Set(), error = "", q = "";
+let tab = "calendar", month = null, sel = null, only = new Set(), error = "", q = "";   // only: picked channels; empty means all
+try { JSON.parse(localStorage.getItem("channels") || "[]").forEach((c) => only.add(c)); } catch (e) {}
 const opened = new Set();   // which "what was sent" boxes are open, kept across re-renders
 const narrow = matchMedia("(max-width: 1180px)"), phone = matchMedia("(max-width: 760px)");
 const openPanel = () => { if (narrow.matches) document.body.classList.add("panel-open"); };
@@ -314,7 +317,7 @@ const fmtDay = (d) => { const [y, m, n] = d.split("-").map(Number); return `${n}
 const short = (d) => { const [, m, n] = d.split("-").map(Number); return `${n} ${MONTHS[m - 1].slice(0, 3)}`; };
 const age = (i) => i.status === "queued" ? "draft" : i.days === 0 ? "today" : i.days === 1 ? "yesterday" : i.days + "d ago";
 // drafts that were never sent go last within a day; the search box and channel chips narrow everything
-const shown = () => data.items.filter((i) => !off.has(i.channel || "Other"))
+const shown = () => data.items.filter((i) => !only.size || only.has(i.channel || "Other"))
   .filter((i) => !q || [i.company, i.role, i.contact, i.channel, i.notes, i.location].some((v) => (v || "").toLowerCase().includes(q)))
   .sort((a, b) => a.date.localeCompare(b.date) || (a.status === "queued") - (b.status === "queued") || a.company.localeCompare(b.company));
 
@@ -362,7 +365,9 @@ function render() {
   renderStrip();
   const channels = {};
   data.items.forEach((i) => { const c = i.channel || "Other"; channels[c] = (channels[c] || 0) + 1; });
-  $("filters").innerHTML = Object.keys(channels).sort().map((c) => `<button class="chip ${off.has(c) ? "off" : ""}" data-channel="${esc(c)}" title="Show or hide ${esc(c)}">${mark(c, 18)}${esc(c)}<span class="n">${channels[c]}</span></button>`).join("") +
+  [...only].forEach((c) => { if (!channels[c]) only.delete(c); });   // a remembered channel that no longer exists
+  $("filters").innerHTML = Object.keys(channels).sort().map((c) => `<button class="chip ${only.has(c) ? "on" : only.size ? "off" : ""}" data-channel="${esc(c)}" title="Show only ${esc(c)}; click more to add them">${mark(c, 18)}${esc(c)}<span class="n">${channels[c]}</span></button>`).join("") +
+    (only.size ? `<button class="ghost" data-channel="*">Show all</button><span class="hint">Showing <b>${esc([...only].join(", "))}</b></span>` : "") +
     (q ? `<span class="hint">${items.length} matching “${esc(q)}”</span>` : `<span class="hint">Updated ${esc(data.stamp || "")}</span>`);
   if (tab === "calendar") renderCalendar(items); else renderBoard(items);
   renderPanel(items);
@@ -495,7 +500,18 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-tab],[data-channel],[data-move],[data-day],[data-id]");
   if (!t) return;
   if (t.dataset.tab) tab = t.dataset.tab;
-  else if (t.dataset.channel) off.has(t.dataset.channel) ? off.delete(t.dataset.channel) : off.add(t.dataset.channel);
+  else if (t.dataset.channel) {
+    const c = t.dataset.channel;
+    if (c === "*") only.clear(); else only.has(c) ? only.delete(c) : only.add(c);
+    localStorage.setItem("channels", JSON.stringify([...only]));
+    // land on the most recent matching item (or the next one), so the pick is on screen
+    const list = shown();
+    if (only.size && list.length && !(sel && sel.day && list.some((i) => i.date === sel.day))) {
+      const past = list.filter((i) => i.date <= data.today);
+      const hit = past.length ? past[past.length - 1] : list[0];
+      month = hit.date.slice(0, 7); sel = { day: hit.date };
+    }
+  }
   else if (t.dataset.move !== undefined) {
     const step = Number(t.dataset.move);
     if (!step) { month = data.today.slice(0, 7); sel = { day: data.today }; }
