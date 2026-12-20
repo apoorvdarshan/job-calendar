@@ -316,10 +316,22 @@ const st = (s) => "st-" + s.split(" ")[0];
 const fmtDay = (d) => { const [y, m, n] = d.split("-").map(Number); return `${n} ${MONTHS[m - 1]} ${y}`; };
 const short = (d) => { const [, m, n] = d.split("-").map(Number); return `${n} ${MONTHS[m - 1].slice(0, 3)}`; };
 const age = (i) => i.status === "queued" ? "draft" : i.days === 0 ? "today" : i.days === 1 ? "yesterday" : i.days + "d ago";
-// drafts that were never sent go last within a day; the search box and channel chips narrow everything
-const shown = () => data.items.filter((i) => !only.size || only.has(i.channel || "Other"))
-  .filter((i) => !q || [i.company, i.role, i.contact, i.channel, i.notes, i.location].some((v) => (v || "").toLowerCase().includes(q)))
-  .sort((a, b) => a.date.localeCompare(b.date) || (a.status === "queued") - (b.status === "queued") || a.company.localeCompare(b.company));
+const channelOf = (i) => i.channel || "Other";
+const followup = (i) => ["applied", "sent"].includes(i.status) ? i.followup : null;
+// Count each job once, including a follow-up carried over from another month.
+const calendarDay = (i) => i.date.startsWith(month) ? i.date : followup(i);
+function scope(view) {
+  if (view === "calendar") return data.items.filter((i) => calendarDay(i)?.startsWith(month));
+  if (view === "queue") return data.items.filter((i) => i.status === "queued");
+  if (view === "followups") return data.items.filter((i) => i.followupDue);
+  return data.items;
+}
+function shown(items) {
+  // Preview the same selection on other tabs as when opening them.
+  const filtered = only.size && items.some((i) => only.has(channelOf(i)));
+  return items.filter((i) => !filtered || only.has(channelOf(i)))
+    .filter((i) => !q || [i.company, i.role, i.contact, i.channel, i.notes, i.location].some((v) => (v || "").toLowerCase().includes(q)));
+}
 
 const CHANNEL = { "Work at a Startup": ["yc", "#f26522"], "Hacker News": ["yc", "#ff6600"], "LinkedIn": ["linkedin", "#0a66c2"], "Email": ["email", "#5b6470"],
   "Company site": ["site", "#0f8a55"], "X": ["x", "#000000"], "GitHub": ["github", "#24292f"] };
@@ -354,23 +366,39 @@ async function update(id, change) {
 let toastTimer;
 function toast(text) { const t = $("toast"); t.textContent = text; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 1300); }
 
-function render() {
-  const items = shown();
-  const queued = items.filter((i) => i.status === "queued").length;
-  const due = items.filter((i) => i.followupDue).length;
-  $("tabs").innerHTML = [["calendar", "Calendar", items.length], ["pipeline", "Pipeline", ""], ["queue", "Not sent yet", queued], ["followups", "Follow-ups due", due]]
-    .map(([k, t, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""} ${k === "followups" && due ? "alert" : ""}">${t}${n === "" ? "" : `<span class="n">${n}</span>`}</button>`).join("");
+function render(pickMatch = false) {
+  const available = scope(tab);
+  const channels = Object.create(null);
+  for (const i of available) {
+    const c = channelOf(i);
+    channels[c] = (channels[c] || 0) + 1;
+  }
+  const previousSize = only.size;
+  for (const c of only) if (!channels[c]) only.delete(c);
+  if (only.size !== previousSize) localStorage.setItem("channels", JSON.stringify([...only]));
+  const items = shown(available).sort((a, b) => a.date.localeCompare(b.date) || (a.status === "queued") - (b.status === "queued") || a.company.localeCompare(b.company));
+  if (pickMatch) selectMatch(items);
+  const count = (view) => view === tab ? items.length : shown(scope(view)).length;
+  $("tabs").innerHTML = [["calendar", "Calendar", count("calendar")], ["pipeline", "Pipeline", ""], ["queue", "Not sent yet", count("queue")], ["followups", "Follow-ups due", count("followups")]]
+    .map(([k, t, n]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""} ${k === "followups" && n ? "alert" : ""}">${t}${n ? `<span class="n">${n}</span>` : ""}</button>`).join("");
   $("theme").innerHTML = document.documentElement.dataset.theme === "dark" ? ICON.sun : ICON.moon;
   $("links").innerHTML = LINKS.map(([slug, label, url, title]) => `<a href="${url}" target="_blank" rel="noreferrer" title="${title}"><span>${(data.marks[slug] || "").replace(/#ffffff/g, "currentColor")}</span><b>${label}</b></a>`).join("");
   renderStrip();
-  const channels = {};
-  data.items.forEach((i) => { const c = i.channel || "Other"; channels[c] = (channels[c] || 0) + 1; });
-  [...only].forEach((c) => { if (!channels[c]) only.delete(c); });   // a remembered channel that no longer exists
   $("filters").innerHTML = Object.keys(channels).sort().map((c) => `<button class="chip ${only.has(c) ? "on" : only.size ? "off" : ""}" data-channel="${esc(c)}" title="Show only ${esc(c)}; click more to add them">${mark(c, 18)}${esc(c)}<span class="n">${channels[c]}</span></button>`).join("") +
     (only.size ? `<button class="ghost" data-channel="*">Show all</button><span class="hint">Showing <b>${esc([...only].join(", "))}</b></span>` : "") +
     (q ? `<span class="hint">${items.length} matching “${esc(q)}”</span>` : `<span class="hint">Updated ${esc(data.stamp || "")}</span>`);
   if (tab === "calendar") renderCalendar(items); else renderBoard(items);
   renderPanel(items);
+}
+
+function selectMatch(items) {
+  if (tab !== "calendar") {
+    if (!items.some((i) => i.id === sel.id)) sel = { id: items.at(-1)?.id };
+    return;
+  }
+  if (sel.day?.startsWith(month) && items.some((i) => i.date === sel.day || followup(i) === sel.day)) return;
+  const days = items.map(calendarDay).sort();
+  sel = { day: days.filter((d) => d <= data.today).at(-1) || days[0] || `${month}-01` };
 }
 
 /** The numbers across the top: everything on file, whatever is filtered below. */
@@ -402,9 +430,9 @@ function renderCalendar(items) {
   const [y, m] = month.split("-").map(Number);
   const first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
   const byDay = {}, notes = {};
-  items.forEach((i) => { (byDay[i.date] = byDay[i.date] || []).push(i); if (i.followup && ["applied", "sent"].includes(i.status)) (notes[i.followup] = notes[i.followup] || []).push(["", "Follow up: " + i.company]); });
+  items.forEach((i) => { (byDay[i.date] = byDay[i.date] || []).push(i); if (followup(i)) (notes[i.followup] = notes[i.followup] || []).push(["", "Follow up: " + i.company]); });
   data.limits.forEach((l) => { if (l.frees) (notes[l.frees] = notes[l.frees] || []).push(["neutral", l.channel + " limit frees up"]); });
-  const inMonth = items.filter((i) => i.date.startsWith(month)).length;
+  const inMonth = items.length;
   if (phone.matches) return renderAgenda(y, m, days, byDay, notes, inMonth);
   let cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<div class="dow">${d}</div>`).join("") + "<div class='day blank'></div>".repeat(lead);
   for (let n = 1; n <= days; n++) {
@@ -443,12 +471,12 @@ function renderAgenda(y, m, days, byDay, notes, inMonth) {
 }
 
 function renderBoard(items) {
-  let cols = COLUMNS, pick = items;
+  let cols = COLUMNS;
   if (tab === "queue") cols = [COLUMNS[0]];
-  if (tab === "followups") { cols = [["Follow-up date reached, no reply yet", ["applied", "sent"], "replied"]]; pick = items.filter((i) => i.followupDue); }
+  if (tab === "followups") cols = [["Follow-up date reached, no reply yet", ["applied", "sent"], "replied"]];
   const emptyText = tab === "followups" ? "No follow-ups are due." : tab === "queue" ? "Nothing is waiting to be sent." : "Nothing here.";
   $("stage").innerHTML = `<div></div><div class="board" style="grid-template-columns:repeat(${cols.length}, minmax(0, ${cols.length === 1 ? "620px" : "1fr"}))">` + cols.map(([title, statuses, colour]) => {
-    const list = pick.filter((i) => statuses.includes(i.status)).sort((a, b) => b.date.localeCompare(a.date));
+    const list = items.filter((i) => statuses.includes(i.status)).sort((a, b) => b.date.localeCompare(a.date));
     return `<div class="col"><h3 class="${st(colour)}"><span class="dot ${st(colour)}"></span>${title}<span class="n">${list.length}</span></h3><div class="list">` +
       (list.map((i) => `<div class="row ${sel && sel.id === i.id ? "sel" : ""}" data-id="${i.id}">${logo(i, 32)}<div class="body"><b>${esc(i.company)}<span class="dot ${st(i.status)}" title="${LABEL[i.status] || ""}"></span><span class="age">${age(i)}</span></b>
         <div>${esc(i.role || (i.kind === "outreach" ? "Message to " + (i.contact || "founder") : ""))}</div>
@@ -480,7 +508,7 @@ function renderPanel(items) {
   if (sel && sel.id) { list = items.filter((i) => i.id === sel.id); title = list[0] ? list[0].company : "Nothing selected"; }
   else {
     const day = (sel && sel.day) || data.today;
-    const follow = items.filter((i) => i.followup === day && i.date !== day && ["applied", "sent"].includes(i.status));
+    const follow = items.filter((i) => followup(i) === day && i.date !== day);
     list = items.filter((i) => i.date === day).concat(follow);
     title = fmtDay(day); today = day === data.today;
   }
@@ -504,13 +532,6 @@ document.addEventListener("click", (e) => {
     const c = t.dataset.channel;
     if (c === "*") only.clear(); else only.has(c) ? only.delete(c) : only.add(c);
     localStorage.setItem("channels", JSON.stringify([...only]));
-    // land on the most recent matching item (or the next one), so the pick is on screen
-    const list = shown();
-    if (only.size && list.length && !(sel && sel.day && list.some((i) => i.date === sel.day))) {
-      const past = list.filter((i) => i.date <= data.today);
-      const hit = past.length ? past[past.length - 1] : list[0];
-      month = hit.date.slice(0, 7); sel = { day: hit.date };
-    }
   }
   else if (t.dataset.move !== undefined) {
     const step = Number(t.dataset.move);
@@ -519,7 +540,9 @@ document.addEventListener("click", (e) => {
   }
   else if (t.dataset.day) sel = { day: t.dataset.day };
   else if (t.dataset.id) sel = { id: t.dataset.id };
-  render();
+  if (t.dataset.tab || t.dataset.move) $("filters").scrollLeft = 0;
+  const pickMatch = t.hasAttribute("data-tab") || t.hasAttribute("data-channel") || Boolean(Number(t.dataset.move));
+  render(pickMatch);
   if (t.dataset.day || t.dataset.id) openPanel();
 });
 document.addEventListener("change", (e) => {

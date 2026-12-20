@@ -21,7 +21,8 @@ The screenshots use made-up companies and messages from `examples/demo.py`.
   an application limit frees up appear as notes on their day.
 - **Day panel**: a card per item with channel, contact, location, pay, interview process, the listing link and the text sent.
 - **Pipeline**: four columns: not sent yet, waiting for a reply, in conversation, closed.
-- **Not sent yet** and **Follow-ups due** tabs, and filters by channel.
+- **Channel filters** show counts for the displayed month, including follow-ups from earlier months. Each job counts
+  once. **Pipeline** covers all months; **Not sent yet** and **Follow-ups due** show only channels with matching items.
 - **Numbers strip**: applications, founder messages, replies with the share answered, interviews, offers, and the
   Work at a Startup allowance (5 applications per 7 days) with the day it frees up.
 - **Search** by company, role, contact or notes (press `/`), and a **Copy message** button on every card.
