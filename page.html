@@ -488,7 +488,7 @@ function renderBoard(items) {
 function card(i) {
   const url = safeUrl(i.url), site = safeUrl(i.site);
   const rows = [["Contact", i.contact], ["Location", i.location], ["Pay", i.pay, "pay"], ["Process", i.process],
-    ["When", i.status === "queued" ? "Drafted " + fmtDay(i.date) : fmtDay(i.date) + (i.time ? " · " + i.time + " IST" : "") + (i.days ? ` (${i.days}d ago)` : "")]]
+    ["When", i.status === "queued" ? "Drafted " + fmtDay(i.date) : fmtDay(i.date) + (i.time ? " · " + i.time + " " + data.zone : "") + (i.days ? ` (${i.days}d ago)` : "")]]
     .filter(([, v]) => v).map(([k, v, c]) => `<dt>${k}</dt><dd class="${c || ""}">${esc(v)}</dd>`).join("");
   const box = (key, title, text, extra) => `<details data-box="${i.id}:${key}" ${opened.has(i.id + ":" + key) ? "open" : ""}><summary>${title}${extra || ""}</summary><pre>${text}</pre></details>`;
   return `<div class="card"><div class="head">${logo(i, 42)}<div class="t"><h3 title="${esc(i.company)}">${esc(i.company)}</h3><div class="role">${esc(i.role || "")}</div></div>${pill(i.status)}</div>

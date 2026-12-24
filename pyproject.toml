@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "job-calendar"
+version = "1.0.0"
+description = "A page on your computer with every job application, founder message and unsent draft: status, the exact text sent and follow-ups."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Apoorv Darshan" }]
+keywords = ["calendar", "job-search", "job-applications", "job-tracker", "ai-agents", "local-first"]
+classifiers = [
+  "Environment :: Web Environment",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Scheduling",
+]
+
+[project.urls]
+Homepage = "https://github.com/apoorvdarshan/job-calendar"
+Source = "https://github.com/apoorvdarshan/job-calendar"
+Issues = "https://github.com/apoorvdarshan/job-calendar/issues"
+
+[project.scripts]
+job-calendar = "job_calendar.cli:main"
+
+# Only these files are ever packaged. tests/check_dist.py stops a release that contains anything else.
+[tool.hatch.build.targets.wheel]
+only-include = ["cli.py", "config.py", "server.py", "add.py", "page.html", "icons"]
+sources = { "" = "job_calendar" }
+
+[tool.hatch.build.targets.sdist]
+only-include = ["cli.py", "config.py", "server.py", "add.py", "page.html", "icons", "README.md", "LICENSE"]

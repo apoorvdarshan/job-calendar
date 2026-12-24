@@ -1,0 +1,64 @@
+"""Adding, showing and changing applications, in a throwaway folder: python3 -m unittest discover tests"""
+import datetime as dt
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+os.environ["JOB_CALENDAR_DATA"] = str(Path(tempfile.mkdtemp()) / "data")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import add  # noqa: E402
+import config  # noqa: E402
+import server  # noqa: E402
+
+JOB = {"date": dt.date.today().isoformat(), "company": "Pinecrest", "role": "Engineer", "channel": "Work at a Startup", "message": "Hello"}
+
+
+class Calendar(unittest.TestCase):
+    def setUp(self):
+        for f in (config.JOBS, config.DATA_DIR / "job-calendar.json"):
+            f.unlink(missing_ok=True)
+        with mock.patch("builtins.print"):
+            add.main([json.dumps(JOB)])
+
+    def test_an_update_keeps_the_rest_and_the_history(self):
+        with mock.patch("builtins.print"):
+            add.main([json.dumps({**{k: JOB[k] for k in ("date", "company", "role", "channel")}, "status": "interview"})])
+        (job,) = server.payload()["items"]
+        self.assertEqual((job["status"], job["message"], job["history"][0]["was"]), ("interview", "Hello", "applied"))
+
+    def test_status_is_checked(self):
+        with self.assertRaises(SystemExit):
+            add.main([json.dumps({**JOB, "status": "maybe"})])
+        self.assertEqual(server.update({"id": server.payload()["items"][0]["id"], "status": "maybe"}), "Unknown status")
+
+    def test_settings(self):
+        self.assertEqual([(l["channel"], l["used"], l["cap"]) for l in server.payload()["limits"]], [("Work at a Startup", 1, 5)])
+        (config.DATA_DIR / "job-calendar.json").write_text('{"timezone": "Asia/Tokyo", "limits": {}}')
+        self.assertEqual(server.payload()["limits"], [])
+        self.assertEqual(config.now().utcoffset(), dt.timedelta(hours=9))
+
+    def test_page_answers_only_itself(self):
+        http = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=http.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{http.server_port}"
+        self.assertIn("Job calendar", urllib.request.urlopen(base).read().decode())
+        change = json.dumps({"id": server.payload()["items"][0]["id"], "status": "offer"}).encode()
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(urllib.request.Request(base + "/api/update", change, {"Content-Type": "application/json", "Origin": "https://evil.example"}))
+        self.assertEqual(refused.exception.code, 403)
+        urllib.request.urlopen(urllib.request.Request(base + "/api/update", change, {"Content-Type": "application/json"}))
+        self.assertEqual(server.payload()["items"][0]["status"], "offer")
+        http.shutdown()
+        http.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

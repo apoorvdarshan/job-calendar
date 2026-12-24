@@ -1,6 +1,6 @@
 """Job calendar: every job application, founder message and queued draft, by day, at http://localhost:6565
 
-Data: ~/private-outreach/jobs.jsonl, one JSON object per application or message (the format agents write, see README.md).
+Data: ~/.job-calendar/jobs.jsonl (see config.py), one JSON object per application or message (the format agents write).
 It is read on every page load; nothing is cached. The page never applies or sends anything. It can only change an
 item's status, follow-up date and notes, which it writes back to that file.
 """
@@ -14,18 +14,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-DATA_DIR = Path(os.environ.get("JOB_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser()
+try:
+    from . import config      # installed with pip or uv
+except ImportError:
+    import config             # run from a checkout
+
+JOBS, LOGOS = config.JOBS, config.LOGOS
 PORT = int(os.environ.get("JOB_CALENDAR_PORT", "6565"))
-JOBS = DATA_DIR / "jobs.jsonl"
 HERE = Path(__file__).resolve().parent
 PAGE = HERE / "page.html"
 ICONS = HERE / "icons"     # logo.png, favicon.png and p-<channel>.svg marks
-LOGOS = Path(os.environ.get("JOB_CALENDAR_LOGOS", HERE / "logos")).expanduser()   # company logos, copied here by add.py
 LOGO_TYPES = {".png", ".jpg", ".svg", ".webp", ".gif", ".ico"}
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 STATUSES = ["queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"]
 WAITING = {"applied", "sent"}                    # out there, no answer yet
-LIMITS = {"Work at a Startup": 5}                # applications per 7 days, as the site reported them
+LIMITS = {"Work at a Startup": 5}                # applications per 7 days, as the site reported them; config.py can change it
 KEY = ("company", "role", "channel")
 
 
@@ -55,7 +57,7 @@ def load():
 
 def save(items):
     items.sort(key=lambda i: (i["date"], i.get("time", ""), i["company"]))
-    JOBS.parent.mkdir(exist_ok=True)
+    JOBS.parent.mkdir(parents=True, exist_ok=True)
     tmp = JOBS.with_suffix(".jsonl.tmp")
     tmp.write_text("\n".join(json.dumps(i, ensure_ascii=False) for i in items) + "\n")
     tmp.replace(JOBS)
@@ -63,7 +65,7 @@ def save(items):
 
 def payload():
     items = load()
-    today = dt.datetime.now(IST).date()
+    today = config.now().date()
     logos = {f.stem: f.name for f in LOGOS.glob("*") if f.suffix in LOGO_TYPES} if LOGOS.is_dir() else {}
     marks = {f.stem[2:]: re.sub(r"\s+", " ", f.read_text()) for f in ICONS.glob("p-*.svg")}
     for i in items:
@@ -77,7 +79,7 @@ def payload():
         i["days"] = (today - sent).days
         i["followupDue"] = bool(i.get("followup")) and i["followup"] <= today.isoformat() and i["status"] in WAITING
     limits = []
-    for channel, cap in LIMITS.items():
+    for channel, cap in config.settings().get("limits", LIMITS).items():
         window = today - dt.timedelta(days=6)
         used = sorted(i["date"] for i in items if i["channel"] == channel and i["kind"] == "application"
                       and i["status"] != "queued" and i["date"] >= window.isoformat())
@@ -85,7 +87,7 @@ def payload():
         limits.append(dict(channel=channel, cap=cap, used=len(used), frees=frees))
     items.sort(key=lambda i: (i["date"], i.get("time", ""), i["company"]))
     return dict(items=items, today=today.isoformat(), statuses=STATUSES, limits=limits, marks=marks,
-                stamp=dt.datetime.now(IST).strftime("%d %b %H:%M IST"))
+                zone=config.now().tzname(), stamp=config.now().strftime("%d %b %H:%M %Z"))
 
 
 def update(body):
@@ -99,7 +101,7 @@ def update(body):
             return "Unknown status"
         if body["status"] != target.get("status"):
             target.setdefault("history", []).append(
-                dict(at=dt.datetime.now(IST).strftime("%Y-%m-%d %H:%M"), status=body["status"], was=target.get("status")))
+                dict(at=config.now().strftime("%Y-%m-%d %H:%M"), status=body["status"], was=target.get("status")))
             target["status"] = body["status"]
     if "followup" in body:
         value = str(body["followup"] or "")
@@ -173,6 +175,13 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def main():
+    print(f"Job calendar at http://localhost:{PORT} (data: {JOBS})", flush=True)
+    try:
+        ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
 if __name__ == "__main__":
-    print(f"Job calendar at http://localhost:{PORT} (data: {JOBS})")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    main()

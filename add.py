@@ -1,31 +1,33 @@
 """add.py '<json>' [...]  or  add.py --file items.jsonl
 
-Adds or updates job applications, founder messages and queued drafts in ~/private-outreach/jobs.jsonl
+Adds or updates job applications, founder messages and queued drafts in jobs.jsonl
 (the calendar at http://localhost:6565 reads it). An item is matched by company + role + channel, so running this
 again updates it instead of duplicating it; fields you leave out keep their old value.
 
-Required: date (YYYY-MM-DD, IST) and company.
+Required: date (YYYY-MM-DD) and company.
 Useful: role, kind (application | outreach), channel (Work at a Startup, Company site, Email, LinkedIn, X, ...),
 status (queued | applied | sent | replied | interview | offer | rejected | no response | withdrawn), url, location,
-pay, process, contact, message (the exact text sent or drafted), followup (YYYY-MM-DD), notes, time (HH:MM, IST).
+pay, process, contact, message (the exact text sent or drafted), followup (YYYY-MM-DD), notes, time (HH:MM, your time).
 
 Logos: give `logo` (an image URL or a local file) or `site` (the company's website, whose icon is used). The image is
 copied once into logos/, named after the company, and every item of that company shows it.
 `add.py --logos` fetches logos for items that have `logo` or `site` but no image yet.
 """
 import json
-import os
 import re
 import sys
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-PATH = Path(os.environ.get("JOB_CALENDAR_DATA", Path.home() / "private-outreach")).expanduser() / "jobs.jsonl"
+try:
+    from . import config      # installed with pip or uv
+except ImportError:
+    import config             # run from a checkout
+
+PATH, LOGOS = config.JOBS, config.LOGOS
 STATUSES = {"queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"}
 
-
-LOGOS = Path(__file__).resolve().parent / "logos"
 KINDS = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg", "image/webp": ".webp", "image/gif": ".gif",
          "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico"}
 
@@ -56,7 +58,7 @@ def site_icon(site):
 
 def logo(item):
     """Copy the company's logo into logos/ once. Returns the file name, or None when there is nothing to use."""
-    LOGOS.mkdir(exist_ok=True)
+    LOGOS.mkdir(parents=True, exist_ok=True)
     name = slug(item["company"])
     have = next((f.name for f in LOGOS.glob(name + ".*")), None)
     if have:
@@ -88,8 +90,11 @@ def key(i):
     return (i.get("company"), i.get("role"), i.get("channel"))
 
 
-def main():
-    args = sys.argv[1:]
+def main(args=None):
+    args = sys.argv[1:] if args is None else args
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return
     if "--logos" in args:
         old = [json.loads(l) for l in PATH.read_text().splitlines() if l.strip() and not l.startswith("#")] if PATH.exists() else []
         got = {i["company"]: logo(i) for i in old if i.get("logo") or i.get("site")}
@@ -117,7 +122,7 @@ def main():
         if item.get("logo") or item.get("site"):
             logo(by_key[key(item)])
     merged = sorted(by_key.values(), key=lambda i: (i["date"], i.get("time", ""), i["company"]))
-    PATH.parent.mkdir(exist_ok=True)
+    PATH.parent.mkdir(parents=True, exist_ok=True)
     PATH.write_text("\n".join(json.dumps(i, ensure_ascii=False) for i in merged) + "\n")
     print(f"{len(new)} added or updated; {len(merged)} in the calendar")
 

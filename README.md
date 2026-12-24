@@ -1,17 +1,22 @@
-<p align="center"><img src="icons/logo.png" width="96" alt="Job calendar logo: a sly orange fox"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/apoorvdarshan/job-calendar/main/icons/logo.png" width="96" alt="Job calendar logo: a sly orange fox"></p>
 
 # Job calendar
 
 A small local page that shows every job application, founder message and unsent draft: which company and role, which
 channel, when, the exact text that was sent, and what happened afterwards.
 
-It runs at http://localhost:6565, needs only Python 3 (no packages), and never applies or sends anything itself.
+It runs at http://localhost:6565, needs only Python 3.9 or newer (no packages), and never applies or sends anything itself.
 
-![The month view in the carbon black theme](docs/calendar-dark.png)
+```
+uvx job-calendar            # run it without installing anything
+pip install job-calendar    # or install the command, then run: job-calendar
+```
+
+![The month view in the carbon black theme](https://raw.githubusercontent.com/apoorvdarshan/job-calendar/main/docs/calendar-dark.png)
 
 | Light theme | Pipeline | Follow-ups due |
 |---|---|---|
-| ![Light theme](docs/calendar-light.png) | ![Pipeline tab](docs/pipeline-dark.png) | ![Follow-ups due tab](docs/followups-dark.png) |
+| ![Light theme](https://raw.githubusercontent.com/apoorvdarshan/job-calendar/main/docs/calendar-light.png) | ![Pipeline tab](https://raw.githubusercontent.com/apoorvdarshan/job-calendar/main/docs/pipeline-dark.png) | ![Follow-ups due tab](https://raw.githubusercontent.com/apoorvdarshan/job-calendar/main/docs/followups-dark.png) |
 
 The screenshots use made-up companies and messages from `examples/demo.py`.
 
@@ -35,33 +40,38 @@ The screenshots use made-up companies and messages from `examples/demo.py`.
 ## Run it
 
 ```
-python3 server.py            # then open http://localhost:6565
+job-calendar                 # then open http://localhost:6565
 ```
 
-To keep it running on macOS, copy `launchd/com.example.job-calendar.plist` to `~/Library/LaunchAgents/`, fix the path
+From a checkout of this repository, `python3 server.py` does the same, and `python3 add.py` is `job-calendar add`.
+
+To keep a checkout running on macOS, copy `launchd/com.example.job-calendar.plist` to `~/Library/LaunchAgents/`, fix the path
 and label, and `launchctl bootstrap gui/$(id -u) <that file>`.
 
 ## Data
 
-Everything lives outside this repository, in `~/private-outreach/jobs.jsonl` (or the folder in `$JOB_CALENDAR_DATA`),
-one JSON object per line.
+Everything stays on your computer, in `~/.job-calendar/jobs.jsonl` (or the folder in `$JOB_CALENDAR_DATA`), one JSON
+object per line.
+
+An optional `job-calendar.json` beside it sets a time zone, when the calendar should not follow your computer's, and how
+many applications a site allows per 7 days: `{"timezone": "Europe/Berlin", "limits": {"Work at a Startup": 5}}`.
 
 Add or update an item (agents call this whenever they apply, message someone, draft something, or learn an outcome):
 
 ```
-python3 add.py '{"date":"2027-01-04","company":"Acme","role":"Product Engineer","channel":"Work at a Startup",
+job-calendar add '{"date":"2027-01-04","company":"Acme","role":"Product Engineer","channel":"Work at a Startup",
   "status":"applied","url":"https://...","location":"Remote","pay":"$80K-$120K","process":"Call, paid trial",
   "message":"the exact text sent"}'
 ```
 
-`date` (YYYY-MM-DD, IST) and `company` are required. An item is matched by company + role + channel, so sending it
+`date` (YYYY-MM-DD) and `company` are required. An item is matched by company + role + channel, so sending it
 again updates it, and fields you leave out keep their old value.
 
 - `kind`: `application` (default) or `outreach` (a message to a founder or recruiter; add `contact`).
 - `status`: `queued` (drafted, not sent), `applied`, `sent`, `replied`, `interview`, `offer`, `rejected`,
   `no response`, `withdrawn`.
 - `followup`: a date to check back; it shows on the calendar and, once reached with no reply, under Follow-ups due.
-- `notes`, `time` (HH:MM, IST).
+- `notes`, `time` (HH:MM, your time).
 
 ## Try it with demo data
 
@@ -76,9 +86,9 @@ the port. (Avoid port 6566: Chrome refuses to open it.)
 ## Logos and icons
 
 - **Company logos**: add `"logo"` (an image URL or a local file) or `"site"` (the company's website, whose icon is
-  used) to an item. `add.py` copies the image once into `logos/`, named after the company, and every item of that
-  company shows it. `python3 add.py --logos` fetches any that are missing. A company with no logo gets a coloured tile
-  with its initial. `logos/` is not committed.
+  used) to an item. It is copied once into `logos/` in your data folder, named after the company, and every item of that
+  company shows it. `job-calendar add --logos` fetches any that are missing. A company with no logo gets a coloured tile
+  with its initial. A checkout that already has a `logos/` folder keeps using that one.
 - **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X, GitHub and Instagram
   are from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
 - `icons/logo.png` is the page's logo (a fox, drawn to pair with the marketing calendar's rooster) and
