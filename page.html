@@ -294,7 +294,8 @@ const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LABEL = { queued: "Not sent yet", applied: "Applied", sent: "Message sent", replied: "Replied", interview: "Interview", offer: "Offer", rejected: "Rejected", "no response": "No response", withdrawn: "Withdrawn" };
 const LINKS = [["github", "Source", "https://github.com/apoorvdarshan/job-calendar", "Source code on GitHub"],
-  ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan", "@apoorvdarshan on X"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/", "@apoorvxi on Instagram"]];
+  ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan", "@apoorvdarshan on X"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/", "@apoorvxi on Instagram"],
+  ["kofi", "Ko-fi", "https://ko-fi.com/apoorvdarshan", "Support this project on Ko-fi"]];
 const COLUMNS = [["Not sent yet", ["queued"], "queued"], ["Waiting for a reply", ["applied", "sent"], "applied"], ["In conversation", ["replied", "interview", "offer"], "replied"], ["Closed", ["rejected", "no response", "withdrawn"], "no"]];
 const ICON = {
   out: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7"/></svg>',

@@ -89,7 +89,7 @@ the port. (Avoid port 6566: Chrome refuses to open it.)
   used) to an item. It is copied once into `logos/` in your data folder, named after the company, and every item of that
   company shows it. The page shows a small copy, made with ffmpeg or `sips` when one is there. `job-calendar add --logos` fetches any that are missing. A company with no logo gets a coloured tile
   with its initial. A checkout that already has a `logos/` folder keeps using that one.
-- **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X, GitHub and Instagram
+- **Channel marks**: `icons/p-<name>.svg`, mapped to channels in `page.html` (`CHANNEL`). LinkedIn, X, GitHub, Instagram and Ko-fi
   are from Simple Icons (CC0); the others are drawn for this project. An unknown channel shows its first letter.
 - `icons/logo.png` is the page's logo (a fox, drawn to pair with the marketing calendar's rooster) and
   `icons/favicon.png` its 64 px favicon.
