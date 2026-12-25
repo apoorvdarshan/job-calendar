@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "job-calendar"
-version = "1.0.0"
+version = "1.0.1"
 description = "A page on your computer with every job application, founder message and unsent draft: status, the exact text sent and follow-ups."
 readme = "README.md"
 license = "MIT"

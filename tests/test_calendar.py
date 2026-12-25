@@ -66,6 +66,12 @@ class Calendar(unittest.TestCase):
         with mock.patch("builtins.print"):
             add.main([json.dumps({**JOB, "company": "</script>"})])
         self.assertEqual(len(json.load(urllib.request.urlopen(same))["items"]), 2)
+        config.LOGOS.mkdir(parents=True, exist_ok=True)
+        logo = config.LOGOS / "test-logo.png"
+        logo.write_bytes(b"not a picture")
+        self.addCleanup(logo.unlink)
+        with mock.patch.object(add, "small", return_value=None):   # a logo that cannot be shrunk is still shown
+            self.assertEqual(urllib.request.urlopen(base + "/logos/test-logo.png").read(), b"not a picture")
         self.assertNotIn('"</script>"', urllib.request.urlopen(base).read().decode())
         http.shutdown()
         http.server_close()
