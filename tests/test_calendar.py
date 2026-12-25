@@ -56,6 +56,17 @@ class Calendar(unittest.TestCase):
         self.assertEqual(refused.exception.code, 403)
         urllib.request.urlopen(urllib.request.Request(base + "/api/update", change, {"Content-Type": "application/json"}))
         self.assertEqual(server.payload()["items"][0]["status"], "offer")
+        with urllib.request.urlopen(base + "/api/items") as fresh:
+            tag = fresh.headers["ETag"]
+            self.assertEqual(json.load(fresh)["items"][0]["status"], "offer")
+        same = urllib.request.Request(base + "/api/items", headers={"If-None-Match": tag})
+        with self.assertRaises(urllib.error.HTTPError) as unchanged:
+            urllib.request.urlopen(same)
+        self.assertEqual(unchanged.exception.code, 304)
+        with mock.patch("builtins.print"):
+            add.main([json.dumps({**JOB, "company": "</script>"})])
+        self.assertEqual(len(json.load(urllib.request.urlopen(same))["items"]), 2)
+        self.assertNotIn('"</script>"', urllib.request.urlopen(base).read().decode())
         http.shutdown()
         http.server_close()
 

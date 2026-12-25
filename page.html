@@ -269,7 +269,7 @@
 
 <header>
   <div class="bar">
-    <span class="brand"><img src="/logo.png" alt="">Job calendar</span>
+    <span class="brand"><img src="/favicon.png" alt="">Job calendar</span>
     <span class="seg" id="tabs"></span>
     <span class="grow"></span>
     <label class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14"/></svg>
@@ -304,7 +304,7 @@ const ICON = {
   moon: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z"/></svg>',
 };
 
-let data = { items: [], today: "", statuses: [], limits: [], marks: {} };
+let [tag, data] = /*DATA*/null;   // the server puts everything in the page, so it shows at once
 let tab = "calendar", month = null, sel = null, only = new Set(), error = "", q = "";   // only: picked channels; empty means all
 try { JSON.parse(localStorage.getItem("channels") || "[]").forEach((c) => only.add(c)); } catch (e) {}
 const opened = new Set();   // which "what was sent" boxes are open, kept across re-renders
@@ -349,10 +349,11 @@ function logo(i, size) {
 }
 const pill = (s) => `<span class="pill ${st(s)}"><span class="dot ${st(s)}"></span>${LABEL[s] || esc(s)}</span>`;
 
+/** Coming back to the page: redraw only when something has changed. */
 async function load() {
-  data = await (await fetch("/api/items")).json();
-  if (!month) month = data.today.slice(0, 7);
-  if (!sel) sel = { day: data.today };
+  const res = await fetch("/api/items", { headers: { "If-None-Match": tag }, cache: "no-store" }).catch(() => null);
+  if (!res?.ok) return;   // 304: nothing new
+  data = await res.json(); tag = res.headers.get("ETag");
   render();
 }
 
@@ -360,7 +361,7 @@ async function update(id, change) {
   const res = await fetch("/api/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...change }) });
   const body = await res.json();
   error = res.ok ? "" : (body.error || "Could not save");
-  if (res.ok) { data = body; toast("Saved"); }
+  if (res.ok) { data = body; tag = res.headers.get("ETag"); toast("Saved"); }
   render();
 }
 let toastTimer;
@@ -564,6 +565,7 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("focus", () => { if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) load(); });
 [narrow, phone].forEach((m) => m.addEventListener("change", () => { if (!narrow.matches) closePanel(); render(); }));
-load();
+month = data.today.slice(0, 7); sel = { day: data.today };
+render();
 </script>
 </html>

@@ -14,8 +14,12 @@ copied once into logos/, named after the company, and every item of that company
 `add.py --logos` fetches logos for items that have `logo` or `site` but no image yet.
 """
 import json
+import os
 import re
+import shutil
+import subprocess as sp
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
@@ -30,6 +34,36 @@ STATUSES = {"queued", "applied", "sent", "replied", "interview", "offer", "rejec
 
 KINDS = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg", "image/webp": ".webp", "image/gif": ".gif",
          "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico"}
+
+
+SMALL = 96   # pixels: twice the largest size the page shows a logo at
+
+
+def small(name):
+    """A small copy of a logo, made once in logos/small: some sites have an icon 1300 pixels wide. None when it cannot be made."""
+    source, target, part = LOGOS / name, LOGOS / "small" / (name + ".png"), None
+    if source.suffix == ".svg":
+        return None
+    try:
+        if target.is_file() and target.stat().st_mtime >= source.stat().st_mtime:
+            return target
+        target.parent.mkdir(exist_ok=True)
+        handle, part = tempfile.mkstemp(suffix=".png", dir=target.parent)
+        os.close(handle)
+        for command in (["ffmpeg", "-v", "error", "-y", "-i", str(source), "-vf", f"scale='min({SMALL},iw)':-1", "-frames:v", "1", part],
+                        ["sips", "-s", "format", "png", "-Z", str(SMALL), str(source), "--out", part]):
+            # a background service on macOS starts without Homebrew's folder in its PATH
+            program = shutil.which(command[0]) or shutil.which(command[0], path="/opt/homebrew/bin:/usr/local/bin:/usr/bin")
+            if program and not sp.run([program, *command[1:]], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=30).returncode \
+                    and os.path.getsize(part):
+                os.replace(part, target)
+                return target
+    except (OSError, sp.SubprocessError):
+        pass
+    finally:
+        if part and os.path.exists(part):
+            os.unlink(part)
+    return None
 
 
 def slug(company):
