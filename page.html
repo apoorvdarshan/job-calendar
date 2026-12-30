@@ -16,14 +16,14 @@
   :root {
     --bg: #f7f7f6; --panel: #ffffff; --raise: #f1f1ef; --hover: #eaeae7; --line: #e6e6e3; --line2: #d2d2ce;
     --text: #111110; --dim: #66665f; --faint: #a1a19a; --inverse: #111110; --on-inverse: #ffffff;
-    --accent: #e8590c; --ok: #0f8a55; --warn: #b26a00; --bad: #d1343b; --info: #2563c9; --violet: #7c3aed;
+    --accent: #e8590c; --ok: #0f8a55; --warn: #b26a00; --bad: #d1343b; --info: #2563c9; --violet: #7c3aed; --teal: #0d8a96;
     --shadow: 0 1px 2px rgba(0,0,0,.05), 0 1px 1px rgba(0,0,0,.03); --lift: 0 6px 20px rgba(0,0,0,.08);
     color-scheme: light;
   }
   :root[data-theme="dark"] {
     --bg: #0a0a0a; --panel: #111111; --raise: #181818; --hover: #1f1f1f; --line: #222222; --line2: #333333;
     --text: #ededed; --dim: #8f8f8a; --faint: #5c5c58; --inverse: #ededed; --on-inverse: #0a0a0a;
-    --accent: #ff7a2f; --ok: #3ecf8e; --warn: #f5a524; --bad: #ff6166; --info: #6aa7ff; --violet: #a78bfa;
+    --accent: #ff7a2f; --ok: #3ecf8e; --warn: #f5a524; --bad: #ff6166; --info: #6aa7ff; --violet: #a78bfa; --teal: #3cc8d4;
     --shadow: none; --lift: 0 8px 28px rgba(0,0,0,.5);
     color-scheme: dark;
   }
@@ -39,7 +39,7 @@
 
   /* status colours: every status element sets --c */
   .st-queued { --c: var(--faint); } .st-applied, .st-sent { --c: var(--info); } .st-replied { --c: var(--warn); }
-  .st-interview { --c: var(--violet); } .st-offer { --c: var(--ok); } .st-rejected { --c: var(--bad); }
+  .st-moving, .st-task { --c: var(--teal); } .st-interview { --c: var(--violet); } .st-offer { --c: var(--ok); } .st-rejected { --c: var(--bad); }
   .st-no, .st-withdrawn { --c: var(--dim); }
   .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c, var(--faint)); }
   .dot.st-queued { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
@@ -183,6 +183,11 @@
   .acts svg { width: 11px; height: 11px; }
   .text a { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px; }
   .text a:hover, .card h3 a:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+  .steps { list-style: none; margin: 11px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px 6px; font-size: 12.5px; }
+  .steps li { display: inline-flex; align-items: center; gap: 6px; }
+  .steps li:not(:last-child)::after { content: "→"; color: var(--faint); }
+  .steps li:last-child { color: var(--c); font-weight: 600; }
+  .steps small { color: var(--faint); font-weight: 400; font-size: 11.5px; }
   .also { color: var(--dim); font-size: 12.5px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .also a, .also button { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 2px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--text); max-width: 100%; overflow-wrap: anywhere; text-align: left; }
   .also a:hover, .also button:hover { border-color: var(--line2); background: var(--hover); }
@@ -309,11 +314,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const LABEL = { queued: "Not sent yet", applied: "Applied", sent: "Message sent", replied: "Replied", interview: "Interview", offer: "Offer", rejected: "Rejected", "no response": "No response", withdrawn: "Withdrawn" };
+const LABEL = { queued: "Not sent yet", applied: "Applied", sent: "Message sent", replied: "Replied", "moving forward": "Moving forward", task: "Task or trial", interview: "Interview", offer: "Offer", rejected: "Rejected", "no response": "No response", withdrawn: "Withdrawn" };
 const LINKS = [["github", "Source", "https://github.com/apoorvdarshan/job-calendar", "Source code on GitHub"],
   ["x", "@apoorvdarshan", "https://x.com/apoorvdarshan", "@apoorvdarshan on X"], ["instagram", "@apoorvxi", "https://www.instagram.com/apoorvxi/", "@apoorvxi on Instagram"],
   ["kofi", "Ko-fi", "https://ko-fi.com/apoorvdarshan", "Support this project on Ko-fi"]];
-const COLUMNS = [["Not sent yet", ["queued"], "queued"], ["Waiting for a reply", ["applied", "sent"], "applied"], ["In conversation", ["replied", "interview", "offer"], "replied"], ["Closed", ["rejected", "no response", "withdrawn"], "no"]];
+const COLUMNS = [["Not sent yet", ["queued"], "queued"], ["Waiting for a reply", ["applied", "sent"], "applied"], ["In conversation", ["replied"], "replied"], ["Moving forward", ["moving forward", "task", "interview", "offer"], "moving"], ["Closed", ["rejected", "no response", "withdrawn"], "no"]];
 const ICON = {
   out: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h5v5M9.5 2.5l-7 7"/></svg>',
   copy: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.4"/><path d="M8 4V2.9A1.4 1.4 0 0 0 6.6 1.5H2.9A1.4 1.4 0 0 0 1.5 2.9v3.7A1.4 1.4 0 0 0 2.9 8H4"/></svg>',
@@ -340,14 +345,16 @@ const followup = (i) => ["applied", "sent"].includes(i.status) ? i.followup : nu
 // Count each job once, including a follow-up carried over from another month.
 const calendarDay = (i) => i.date.startsWith(month) ? i.date : followup(i);
 const isOut = (i) => i.status !== "queued";
-const ANSWERED = ["replied", "interview", "offer"];
+const ANSWERED = ["replied", "moving forward", "task", "interview", "offer"];
 /** What each number at the top counts: [title, test]. The number and the list it opens both use this. */
 const PICKS = {
   applied: ["Applications", (i) => isOut(i) && i.kind === "application"],
   sent: ["Founder messages", (i) => isOut(i) && i.kind === "outreach"],
   replied: ["Replies", (i) => ANSWERED.includes(i.status)],
+  moving: ["Moving forward", (i) => ["moving forward", "task"].includes(i.status)],
   interview: ["Interviews", (i) => i.status === "interview"],
   offer: ["Offers", (i) => i.status === "offer"],
+  rejected: ["Rejected", (i) => i.status === "rejected"],
 };
 function picked(key) {
   if (!key.startsWith("limit:")) return PICKS[key];
@@ -508,7 +515,7 @@ function renderCalendar(items) {
       extra.map(([kind, t, id]) => `<div class="note ${kind}" ${id ? `data-id="${id}"` : ""} title="${esc(t)}">${ICON.again}${esc(t)}</div>`).join("") + "</div>";
   }
   cells += "<div class='day blank'></div>".repeat((7 - ((lead + days) % 7)) % 7);
-  const legend = [["applied", "Sent"], ["replied", "Replied"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"], ["queued", "Draft"]]
+  const legend = [["applied", "Sent"], ["replied", "Replied"], ["moving", "Moving forward"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"], ["queued", "Draft"]]
     .map(([s, t]) => `<span><i class="dot ${st(s)}"></i>${t}</span>`).join("");
   $("stage").innerHTML = `<div class="monthnav"><button class="ghost icon" data-move="-1" aria-label="Previous month">‹</button><button class="ghost icon" data-move="1" aria-label="Next month">›</button>
     <h2>${MONTHS[m - 1]} ${y}</h2><span class="count">${inMonth} ${inMonth === 1 ? "item" : "items"}</span><span class="grow"></span><span class="legend">${legend}</span><button class="ghost" data-move="0">Today</button></div>
@@ -548,6 +555,14 @@ function renderBoard(items) {
   }).join("") + "</div>";
 }
 
+/** Every stage the item has been through, with its date. Nothing until it has moved at least once. */
+function steps(i) {
+  const past = i.history || [];
+  if (!past.length) return "";
+  const trail = [[past[0].was || "applied", i.date], ...past.map((h) => [h.status, h.at === i.date && !["applied", "sent"].includes(h.status) ? "" : h.at])];   // older entries repeat the sending date: leave those undated
+  return `<ol class="steps">${trail.map(([s, at]) => `<li class="${st(s)}" title="${esc(at)}"><span class="dot ${st(s)}"></span>${s === "queued" ? "Drafted" : esc(LABEL[s] || s)}${at ? `<small>${short(at.slice(0, 10))}</small>` : ""}</li>`).join("")}</ol>`;
+}
+
 function card(i) {
   const url = safeUrl(i.url), site = safeUrl(i.site), all = linksOf(i);
   const known = new Set(all.map((l) => l[2]).concat(site));
@@ -560,6 +575,7 @@ function card(i) {
   return `<div class="card"><div class="head">${logo(i, 42)}<div class="t"><h3 title="${esc(i.company)}">${site ? anchor(site, esc(i.company)) : esc(i.company)}</h3><div class="role">${esc(i.role || "")}</div></div>${pill(i.status)}</div>
     <div class="tags"><span class="tag">${mark(i.channel, 15)}${esc(i.channel)}</span><span class="tag plain">${i.kind === "outreach" ? "Founder message" : "Application"}</span>${i.followupDue ? '<span class="tag plain due">Follow up now</span>' : ""}</div>
     <div class="acts">${all.map(([, t, u, c]) => anchor(u, esc(t) + " " + ICON.out, c)).join("")}${site && !all.some((l) => l[2] === site) ? anchor(site, "Company site " + ICON.out) : ""}${i.message ? `<button data-copy="${i.id}">${ICON.copy} Copy message</button>` : ""}</div>
+    ${steps(i)}
     <dl>${rows}</dl>
     ${others.length ? `<div class="also">Same company ${others.map((x) => `<button data-id="${x.id}">${mark(x.channel, 13)}${x.kind === "outreach" ? "Founder message" : "Application"}, ${short(x.date)}</button>`).join("")}</div>` : ""}
     ${noted.length ? `<div class="also">In the notes ${noted.map((u) => anchor(u, esc(brief(u)) + ICON.out.replace("<svg", '<svg width="9" height="9"'))).join("")}</div>` : ""}
@@ -567,7 +583,6 @@ function card(i) {
       <div><label>Follow up on</label><input type="date" data-followup="${i.id}" value="${esc(i.followup || "")}"></div></div>
     <textarea data-notes="${i.id}" placeholder="Notes (saved when you click away)">${esc(i.notes || "")}</textarea>
     ${i.message ? box("msg", i.status === "queued" ? "Draft, not sent" : "What was sent", linked(i.message), `<span class="len">${i.message.length} characters</span>`) : ""}
-    ${(i.history || []).length ? box("hist", "History", i.history.map((h) => esc(`${h.at}: ${LABEL[h.was] || h.was || "new"} → ${LABEL[h.status] || h.status}`)).join("\n")) : ""}
   </div>`;
 }
 

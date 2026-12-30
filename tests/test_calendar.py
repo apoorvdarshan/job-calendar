@@ -33,6 +33,12 @@ class Calendar(unittest.TestCase):
             add.main([json.dumps({**{k: JOB[k] for k in ("date", "company", "role", "channel")}, "status": "interview"})])
         (job,) = server.payload()["items"]
         self.assertEqual((job["status"], job["message"], job["history"][0]["was"]), ("interview", "Hello", "applied"))
+        self.assertEqual(job["history"][0]["at"][:10], config.now().date().isoformat())   # the day it changed, not the day it was sent
+
+    def test_every_stage_can_be_set_both_ways(self):
+        self.assertEqual(set(server.STATUSES), add.STATUSES)
+        for status in server.STATUSES:
+            self.assertIsNone(server.update({"id": server.payload()["items"][0]["id"], "status": status}))
 
     def test_an_update_keeps_a_message_a_message(self):
         with mock.patch("builtins.print"):

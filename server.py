@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 PAGE = HERE / "page.html"
 ICONS = HERE / "icons"     # logo.png, favicon.png and p-<channel>.svg marks
 LOGO_TYPES = {".png", ".jpg", ".svg", ".webp", ".gif", ".ico"}
-STATUSES = ["queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"]
+STATUSES = ["queued", "applied", "sent", "replied", "moving forward", "task", "interview", "offer", "rejected", "no response", "withdrawn"]
 KEEP = "private, max-age=31536000, immutable"   # for addresses that change when the file does, so the browser asks once
 SHRINKING = threading.Semaphore(2)               # small logos made at the same time
 WAITING = {"applied", "sent"}                    # out there, no answer yet

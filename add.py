@@ -6,7 +6,7 @@ again updates it instead of duplicating it; fields you leave out keep their old 
 
 Required: date (YYYY-MM-DD) and company.
 Useful: role, kind (application | outreach), channel (Work at a Startup, Company site, Email, LinkedIn, X, ...),
-status (queued | applied | sent | replied | interview | offer | rejected | no response | withdrawn), url, location,
+status (queued | applied | sent | replied | moving forward | task | interview | offer | rejected | no response | withdrawn), url, location,
 pay, process, contact, message (the exact text sent or drafted), followup (YYYY-MM-DD), notes, time (HH:MM, your time).
 
 Links the page shows as buttons: url (the listing or profile), chat (the conversation or email thread), reply (their
@@ -33,7 +33,7 @@ except ImportError:
     import config             # run from a checkout
 
 PATH, LOGOS = config.JOBS, config.LOGOS
-STATUSES = {"queued", "applied", "sent", "replied", "interview", "offer", "rejected", "no response", "withdrawn"}
+STATUSES = {"queued", "applied", "sent", "replied", "moving forward", "task", "interview", "offer", "rejected", "no response", "withdrawn"}
 
 KINDS = {"image/png": ".png", "image/jpeg": ".jpg", "image/svg+xml": ".svg", "image/webp": ".webp", "image/gif": ".gif",
          "image/x-icon": ".ico", "image/vnd.microsoft.icon": ".ico"}
@@ -160,7 +160,7 @@ def main(args=None):
             if link and not re.match(r"https?://", str(link)):
                 raise SystemExit(f"{name} must be a web address: {link}")
         if before and before.get("status") != item["status"]:
-            item["history"] = before.get("history", []) + [dict(at=item["date"], status=item["status"], was=before.get("status"))]
+            item["history"] = before.get("history", []) + [dict(at=config.now().strftime("%Y-%m-%d %H:%M"), status=item["status"], was=before.get("status"))]
         by_key[key(item)] = {**(before or {}), **item}
         if item.get("logo") or item.get("site"):
             logo(by_key[key(item)])
