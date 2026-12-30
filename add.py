@@ -9,6 +9,9 @@ Useful: role, kind (application | outreach), channel (Work at a Startup, Company
 status (queued | applied | sent | replied | interview | offer | rejected | no response | withdrawn), url, location,
 pay, process, contact, message (the exact text sent or drafted), followup (YYYY-MM-DD), notes, time (HH:MM, your time).
 
+Links the page shows as buttons: url (the listing or profile), chat (the conversation or email thread), reply (their
+answer) and links ({"label": "https://..."} for anything else).
+
 Logos: give `logo` (an image URL or a local file) or `site` (the company's website, whose icon is used). The image is
 copied once into logos/, named after the company, and every item of that company shows it.
 `add.py --logos` fetches logos for items that have `logo` or `site` but no image yet.
@@ -145,11 +148,17 @@ def main(args=None):
     for item in new:
         if not item.get("date") or not item.get("company"):
             raise SystemExit(f"date and company are required: {item}")
-        item.setdefault("kind", "application")
         before = by_key.get(key(item))
+        item.setdefault("kind", (before or {}).get("kind", "application"))
         item.setdefault("status", before["status"] if before else ("sent" if item["kind"] == "outreach" else "applied"))
         if item["status"] not in STATUSES:
             raise SystemExit(f"status must be one of {sorted(STATUSES)}: {item}")
+        links = item.get("links") or {}
+        if not isinstance(links, dict):
+            raise SystemExit(f'links must look like {{"label": "https://..."}}: {links}')
+        for name, link in [(k, item.get(k)) for k in ("chat", "reply")] + list(links.items()):
+            if link and not re.match(r"https?://", str(link)):
+                raise SystemExit(f"{name} must be a web address: {link}")
         if before and before.get("status") != item["status"]:
             item["history"] = before.get("history", []) + [dict(at=item["date"], status=item["status"], was=before.get("status"))]
         by_key[key(item)] = {**(before or {}), **item}

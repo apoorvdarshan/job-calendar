@@ -34,10 +34,26 @@ class Calendar(unittest.TestCase):
         (job,) = server.payload()["items"]
         self.assertEqual((job["status"], job["message"], job["history"][0]["was"]), ("interview", "Hello", "applied"))
 
+    def test_an_update_keeps_a_message_a_message(self):
+        with mock.patch("builtins.print"):
+            add.main([json.dumps({**JOB, "channel": "X", "kind": "outreach"})])
+            add.main([json.dumps({**JOB, "channel": "X", "notes": "Seen"})])
+        self.assertEqual([i["kind"] for i in server.payload()["items"] if i["channel"] == "X"], ["outreach"])
+
     def test_status_is_checked(self):
         with self.assertRaises(SystemExit):
             add.main([json.dumps({**JOB, "status": "maybe"})])
         self.assertEqual(server.update({"id": server.payload()["items"][0]["id"], "status": "maybe"}), "Unknown status")
+
+    def test_links_are_kept_and_checked(self):
+        links = {"chat": "https://x.com/i/chat/1-2", "reply": "https://example.com/reply", "links": {"Task": "https://example.com/task"}}
+        with mock.patch("builtins.print"):
+            add.main([json.dumps({**JOB, **links})])
+        (job,) = server.payload()["items"]
+        self.assertEqual({k: job[k] for k in links}, links)
+        for bad in ({"chat": "javascript:alert(1)"}, {"links": {"Task": "example.com"}}, {"links": ["https://example.com"]}):
+            with self.assertRaises(SystemExit):
+                add.main([json.dumps({**JOB, **bad})])
 
     def test_settings(self):
         self.assertEqual([(l["channel"], l["used"], l["cap"]) for l in server.payload()["limits"]], [("Work at a Startup", 1, 5)])

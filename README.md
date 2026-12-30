@@ -24,12 +24,13 @@ The screenshots use made-up companies and messages from `examples/demo.py`.
 
 - **Calendar**: a month grid with one line per application or message, coloured by status. Follow-up dates and the day
   an application limit frees up appear as notes on their day.
-- **Day panel**: a card per item with channel, contact, location, pay, interview process, the listing link and the text sent.
+- **Day panel**: a card per item with channel, contact, location, pay, interview process and the text sent, with buttons for
+  their reply, the chat or email thread, the listing or profile, and the other items at the same company.
 - **Pipeline**: four columns: not sent yet, waiting for a reply, in conversation, closed.
 - **Channel filters** show counts for the displayed month, including follow-ups from earlier months. Each job counts
   once. **Pipeline** covers all months; **Not sent yet** and **Follow-ups due** show only channels with matching items.
 - **Numbers strip**: applications, founder messages, replies with the share answered, interviews, offers, and the
-  Work at a Startup allowance (5 applications per 7 days) with the day it frees up.
+  Work at a Startup allowance (5 applications per 7 days) with the day it frees up. Click a number to list what it counts.
 - **Search** by company, role, contact or notes (press `/`), and a **Copy message** button on every card.
 - On a card you can change the **status**, set a **follow-up date** and edit **notes**. Those three are the only things
   the page writes; each status change is kept in the item's history.
@@ -71,6 +72,8 @@ again updates it, and fields you leave out keep their old value.
 - `status`: `queued` (drafted, not sent), `applied`, `sent`, `replied`, `interview`, `offer`, `rejected`,
   `no response`, `withdrawn`.
 - `followup`: a date to check back; it shows on the calendar and, once reached with no reply, under Follow-ups due.
+- `url`: the listing, or the person's profile. `chat`: the conversation or email thread. `reply`: their answer.
+  `links`: anything else, as `{"label": "https://..."}`. Each one becomes a button on the item.
 - `notes`, `time` (HH:MM, your time).
 
 ## Try it with demo data
