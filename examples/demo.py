@@ -39,7 +39,7 @@ ROWS = [
     (17, "Pinecrest", "Founding Engineer", "application", W, "interview", "$100K–$150K + equity", "Founder call, paid work trial", None),
     (17, "Pinecrest", "Founding Engineer", "outreach", LI, "replied", "", "", None),
     (15, "Juniper & Vale", "AI Engineer", "application", SITE, "applied", "$85K–$125K", "Call, take-home", -1),
-    (13, "Emberly", "Mobile Engineer", "application", W, "replied", "$95K–$140K", "Portfolio walkthrough, paid trial", None),
+    (13, "Emberly", "Mobile Engineer", "application", W, "moving forward", "$95K–$140K", "Portfolio walkthrough, paid trial", None),
     (12, "Skyhook", "Founder outreach", "outreach", X, "sent", "", "", -2),
     (10, "Quillon", "Founding Engineer", "application", SITE, "offer", "$120K–$160K + equity", "GitHub review, one-week paid trial", None),
     (9, "Mossgrove", "Software Engineer", "application", HN, "applied", "$60K–$90K", "Call, take-home", 2),
@@ -48,7 +48,7 @@ ROWS = [
     (5, "Fennimore", "Full-Stack Engineer", "application", W, "applied", "$80K–$130K", "Call, paid trial task", None),
     (5, "Fennimore", "Founder outreach", "outreach", MAIL, "sent", "", "", 6),
     (3, "Orchard Nine", "AI Engineer", "application", W, "applied", "$100K–$145K", "Not listed", 7),
-    (3, "Bluewillow", "Design Engineer", "application", SITE, "applied", "$95K–$135K", "Portfolio walkthrough", None),
+    (3, "Bluewillow", "Design Engineer", "application", SITE, "task", "$95K–$135K", "Portfolio walkthrough", None),
     (2, "Skyhook", "Mobile Engineer", "application", W, "applied", "$105K–$150K", "Call, paid work trial", 8),
     (1, "Tidewater Labs", "Founder outreach", "outreach", X, "replied", "", "", None),
     (0, "Emberly", "Founder outreach", "outreach", LI, "sent", "", "", 9),
@@ -59,6 +59,7 @@ ROWS = [
 
 CONTACT = {LI: "Co-founder and CEO", X: "Co-founder and CTO", MAIL: "Founders, via the address on their site"}
 NOTES = {"interview": "Work trial booked for next week.", "offer": "Offer received; reply due Friday.", "replied": "Asked for a time to talk.",
+         "moving forward": "Passed to the next round; they want a portfolio walkthrough.", "task": "Sent a small paid task.",
          "queued": "Drafted, waiting on this week's application limit.", "rejected": "Wanted someone with more years on a team."}
 
 
@@ -89,6 +90,14 @@ def main():
             item["notes"] = NOTES[status]
         if follow is not None:
             item["followup"] = (TODAY + dt.timedelta(days=follow)).isoformat()
+        if status != "queued":
+            item["chat"] = "https://mail.example.com/thread"
+        if status in ("replied", "moving forward", "task", "interview", "offer", "rejected"):
+            item["reply"] = "https://mail.example.com/reply"
+            middle = ["replied"] if status in ("interview", "offer") else []
+            trail = ["sent" if kind == "outreach" else "applied", *middle, status]
+            item["history"] = [dict(at=(TODAY - dt.timedelta(days=ago - (n + 1) * ago // len(trail))).isoformat() + " 10:00", status=now, was=was)
+                               for n, (was, now) in enumerate(zip(trail, trail[1:]))]
         items.append(item)
     (OUT / "jobs.jsonl").write_text("\n".join(json.dumps(i, ensure_ascii=False) for i in items) + "\n")
     print(f"{len(items)} made-up items in {OUT}")
